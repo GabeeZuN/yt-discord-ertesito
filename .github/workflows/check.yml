@@ -41,7 +41,7 @@ jobs:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
           TESZT_ARG: ${{ inputs.teszt_arg }}   # környezeti változóként, nem a parancsba illesztve (injection ellen)
-        run: python3 -I bot.py --teszt "$TESZT_ARG"
+        run: python3 -I bot.py --teszt="$TESZT_ARG"   # "=" miatt az érték nem lehet kapcsoló (pl. --help)
 
       - name: Ellenőrzés (+ Discord !teszt parancsok)
         if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.teszt) }}
@@ -64,6 +64,16 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -- state.json
           git commit -m "state frissítés [skip ci]"
-          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git pull --rebase --autostash "$remote" "$GITHUB_REF_NAME" || true
-          git push "$remote" "HEAD:${GITHUB_REF_NAME}"
+          # a token nem kerül a parancssorba/URL-be, csak egy fejlécbe (a GitHub a naplóban is kitakarja)
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          remote="https://github.com/${GITHUB_REPOSITORY}.git"
+          for i in 1 2 3; do
+            if git -c http.extraheader="$auth" pull --rebase "$remote" "$GITHUB_REF_NAME" \
+               && git -c http.extraheader="$auth" push "$remote" "HEAD:${GITHUB_REF_NAME}"; then
+              exit 0
+            fi
+            git rebase --abort 2>/dev/null || true
+            sleep $((i * 5))
+          done
+          echo "::error::A state.json mentése 3 próbálkozás után sem sikerült"
+          exit 1
