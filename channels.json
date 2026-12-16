@@ -8,10 +8,42 @@
   "test_cooldown_seconds": 120,
 
   "channels": [
-    { "name": "Gabee ZuN",   "handle": "@GabeeZuN",     "id": "UC_KaW7yvOgbRID__JSEOcjA" },
-    { "name": "Gabi Live",   "handle": "@GABILIVEREAL", "id": "UCkpwEJktdNXaZ5D0NygSilw" },
-    { "name": "gabizoni",    "handle": "@gabizoni",     "id": "UCtYPPRfEdubhjUULJNyo9Bw" },
-    { "name": "Spirit Gang", "handle": "@spiritsmphu",  "id": "UChS09UGt-Eo82upfzmg7Bjw" }
+    {
+      "name": "Gabee ZuN", "handle": "@GabeeZuN", "id": "UC_KaW7yvOgbRID__JSEOcjA",
+      "messages": {
+        "video": "🔥 ÚJ VIDEÓ! **Gabee ZuN** megint valami durvát hozott, ezt látnod kell!\n**{title}**\n{url}",
+        "short": "⚡ Új shorts **Gabee ZuN**-tól, 1 perc tömény Minecraft-horror:\n**{title}**\n{url}",
+        "live":  "🔴 ÉLŐ VAN! **Gabee ZuN** most streamel, ugorj be, sok minden történik!\n**{title}**\n{url}"
+      },
+      "title_rules": [
+        { "contains": ["Broken Script"],
+          "video": "🎬 BROKEN SCRIPT ÚJ RÉSZ! Ne maradj le a folytatásról!\n**{title}**\n{url}" }
+      ]
+    },
+    {
+      "name": "Gabi Live", "handle": "@GABILIVEREAL", "id": "UCkpwEJktdNXaZ5D0NygSilw",
+      "messages": {
+        "video": "😂 Új adag káosz a **Gabi Live**-on! Hozd a popcornt.\n**{title}**\n{url}",
+        "short": "💀 Ezt muszáj látnod, **Gabi Live** shorts:\n**{title}**\n{url}",
+        "live":  "🔴 **Gabi Live** ÉLŐBEN! Kihívások, hülyeségek, chat – gyere be!\n**{title}**\n{url}"
+      }
+    },
+    {
+      "name": "gabizoni", "handle": "@gabizoni", "id": "UCtYPPRfEdubhjUULJNyo9Bw",
+      "messages": {
+        "video": "👀 Ritka pillanat: új **gabizoni** videó! Ezt nem szabad kihagyni.\n**{title}**\n{url}",
+        "short": "✨ Friss **gabizoni** shorts:\n**{title}**\n{url}",
+        "live":  "🔴 **gabizoni** élőzik – ilyen se mindennap van!\n**{title}**\n{url}"
+      }
+    },
+    {
+      "name": "Spirit Gang", "handle": "@spiritsmphu", "id": "UChS09UGt-Eo82upfzmg7Bjw",
+      "messages": {
+        "video": "🤪 A **Spirit Gang** megint összeült, és ebből csak baj lehet!\n**{title}**\n{url}",
+        "short": "💀 **Spirit Gang** pillanat:\n**{title}**\n{url}",
+        "live":  "🔴 A **Spirit Gang** élőben! Teljes káosz garantált.\n**{title}**\n{url}"
+      }
+    }
   ],
 
   "messages": {

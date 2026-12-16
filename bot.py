@@ -26,6 +26,7 @@ import datetime as dt
 import http.client
 import json
 import os
+import random
 import re
 import sys
 import time
@@ -531,6 +532,34 @@ def fill_template(template, **values):
     return out
 
 
+def _pick_template(value):
+    """Egy sablon (szöveg) vagy több közül véletlenszerűen egy (lista)."""
+    if isinstance(value, str) and 0 < len(value) <= 1000:
+        return value
+    if isinstance(value, list):
+        opts = [v for v in value[:50] if isinstance(v, str) and 0 < len(v) <= 1000]
+        if opts:
+            return random.choice(opts)
+    return None
+
+
+def choose_template(kind, item, entry, messages):
+    """Sorrend: 1) a csatorna címszabályai (pl. 'Broken Script' a címben),
+    2) a csatorna saját szövegei, 3) az általános szöveg."""
+    title = str(item.get("title") or "").lower()
+    for rule in (entry.get("title_rules") or [])[:20]:
+        if not isinstance(rule, dict):
+            continue
+        words = rule.get("contains")
+        words = [words] if isinstance(words, str) else (words or [])
+        if any(isinstance(w, str) and w and w.lower() in title for w in words[:20]):
+            t = _pick_template(rule.get(kind))
+            if t:
+                return t
+    t = _pick_template((entry.get("messages") or {}).get(kind)) if isinstance(entry.get("messages"), dict) else None
+    return t or messages[kind]
+
+
 def format_message(kind, item, channel_name, entry, messages):
     """(szöveg, pingeljen-e) – csatornánként felülírható: ping_videos / ping_shorts / ping_live"""
     ping_default = kind in ("video", "live")
@@ -539,10 +568,12 @@ def format_message(kind, item, channel_name, entry, messages):
     vid = item["id"] if valid_video_id(item.get("id")) else ""
     url = (f"https://youtube.com/shorts/{vid}" if kind == "short"
            else f"https://www.youtube.com/watch?v={vid}")
-    text = fill_template(messages[kind], channel=safe_text(channel_name, 100),
+    template = strip_pings(choose_template(kind, item, entry, messages))
+    text = fill_template(template, channel=safe_text(channel_name, 100),
                          title=safe_text(item.get("title")), url=url)
-    if not ping:
-        text = strip_pings(text)
+    # a pinget mindig a beállítás dönti el, nem az, hogy a szövegbe beírták-e
+    if ping:
+        text = "@everyone " + text
     return text, ping
 
 
