@@ -113,7 +113,20 @@ def redact(text):
 
 def log(*a):
     msg = " ".join(str(x) for x in a)
+    # sortörés/vezérlőkarakter nélkül: egy videócím ne tudjon GitHub "::workflow-parancsot" csempészni a naplóba
+    msg = re.sub(r"[\x00-\x1f\x7f  ]", " ", msg)
     print(dt.datetime.now().strftime("%H:%M:%S"), redact(msg), flush=True)
+
+
+def aware_iso(value):
+    """Időbélyeg ellenőrzése: csak időzónás ISO-dátumot fogadunk el (különben a kivonás összeomlana)."""
+    try:
+        d = dt.datetime.fromisoformat(str(value))
+    except (TypeError, ValueError):
+        return None
+    if d.tzinfo is None:
+        d = d.replace(tzinfo=dt.timezone.utc)
+    return d.isoformat(timespec="seconds")
 
 
 _MD_SPECIAL = re.compile(r"([\\`*_~|>\[\]<])")
@@ -155,6 +168,14 @@ class _SafeRedirect(urllib.request.HTTPRedirectHandler):
 
 
 _OPENER = urllib.request.build_opener(_SafeRedirect())  # TLS-tanúsítványellenőrzés alapból be
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, "átirányítás tiltva", headers, fp)
+
+
+_NO_REDIRECT_OPENER = urllib.request.build_opener(_NoRedirect())
 
 
 def read_limited(r):
@@ -464,9 +485,8 @@ def load_state():
         for vid, p in list(pending.items())[:200]:
             if not (valid_video_id(vid) and isinstance(p, dict)):
                 continue
-            try:
-                dt.datetime.fromisoformat(str(p.get("added")))
-            except ValueError:
+            added = aware_iso(p.get("added"))
+            if not added:
                 continue
             if not CHANNEL_ID_RE.match(str(p.get("channel_key", ""))):
                 continue
@@ -474,14 +494,12 @@ def load_state():
                 "id": vid, "title": str(p.get("title", ""))[:500],
                 "published": str(p.get("published", ""))[:40], "author": str(p.get("author", ""))[:100],
                 "channel_name": str(p.get("channel_name", ""))[:100], "channel_key": p["channel_key"],
-                "added": str(p["added"]), "premiere": bool(p.get("premiere")),
+                "added": added, "premiere": bool(p.get("premiere")),
             }
     for key in ("keepalive", "last_test"):
-        try:
-            dt.datetime.fromisoformat(str(st.get(key)))
-            clean[key] = str(st[key])
-        except (ValueError, KeyError):
-            pass
+        v = aware_iso(st.get(key)) if key in st else None
+        if v:
+            clean[key] = v
     lc = str(st.get("last_command_id", ""))
     if lc == "0" or SNOWFLAKE_RE.match(lc):
         clean["last_command_id"] = lc
@@ -833,7 +851,8 @@ def discord_get(path, token):
         "Authorization": f"Bot {token}",
         "User-Agent": "DiscordBot (https://github.com, 1.0)",
     })
-    with _OPENER.open(req, timeout=20) as r:
+    # átirányítást itt egyáltalán nem követünk, így a bot token nem juthat el más szerverre
+    with _NO_REDIRECT_OPENER.open(req, timeout=20) as r:
         data = json.loads(read_limited(r).decode())
     if not isinstance(data, list):
         raise ValueError("váratlan Discord-válasz")
@@ -881,10 +900,9 @@ def poll_commands(dry_run=False):
     state = load_state()
     last = state.get("last_command_id")
     try:
-        if last:
-            msgs = discord_get(f"/channels/{s['channel_id']}/messages?after={last}&limit=50", s["token"])
-        else:
-            msgs = discord_get(f"/channels/{s['channel_id']}/messages?limit=10", s["token"])
+        # mindig a legfrissebb 50 üzenetet kérjük (nem a régebbieket), így spammel nem lehet
+        # "eltolni" egy valódi parancsot; a már feldolgozottakat az azonosító alapján szűrjük ki
+        msgs = discord_get(f"/channels/{s['channel_id']}/messages?limit=50", s["token"])
     except urllib.error.HTTPError as e:
         log(f"Discord parancsok: HTTP {e.code} – jó a bot token és a csatorna ID, és a bot látja a csatornát?")
         return 1
@@ -900,6 +918,8 @@ def poll_commands(dry_run=False):
         return 0
     msgs.sort(key=lambda m: int(m["id"]))
     newest = msgs[-1]["id"]
+    if last and last != "0":
+        msgs = [m for m in msgs if int(m["id"]) > int(last)]
     # első indulásnál, vagy ha sokáig nem futott: csak a 15 percen belüli üzeneteket nézzük
     msgs = [m for m in msgs if now_utc() - snowflake_time(m["id"]) < dt.timedelta(minutes=15)]
 
@@ -915,7 +935,8 @@ def poll_commands(dry_run=False):
         if not (low == s["prefix"] or low.startswith(s["prefix"] + " ")):
             continue
         if str(author.get("id")) not in s["users"]:
-            log(f"!teszt elutasítva: a {author.get('id')} azonosítójú felhasználó nincs a command_users listában")
+            # a nyilvános naplóba nem írunk Discord-azonosítót
+            log("!teszt elutasítva: a felhasználó nincs a command_users listában")
             continue
         commands.append((m, content[len(s["prefix"]):].strip()[:MAX_TEST_ARG_LEN]))
 
@@ -935,7 +956,7 @@ def poll_commands(dry_run=False):
         save_json(STATE_PATH, state)
         count, filt = parse_test_args(rest)
         user = m["author"].get("global_name") or m["author"].get("username") or "?"
-        log(f"!teszt parancs (felhasználó {m['author'].get('id')}): darab={count} csatorna={filt}")
+        log(f"!teszt parancs (jogosult felhasználó): darab={count} csatorna={filt}")
         run_test(count=count, filt=filt, requester=user, dry_run=dry_run)
     return 0
 
