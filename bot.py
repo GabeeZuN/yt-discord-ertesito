@@ -760,10 +760,13 @@ def run_test(count=None, filt=None, requester=None, dry_run=False):
     if not entries:
         say("🧪 **Teszt:** nincs egyező, bekapcsolt csatorna.")
         return 1
+    # egyetlen tartalom egy csatornáról: csak az az egy üzenet megy ki, keret nélkül
+    single = count == 1 and len(entries) == 1
     who = f" ({safe_text(requester, 40)} kérésére)" if requester else ""
     what = f"az utolsó {count} tartalom" if count else "a legutóbbi videó, shorts és élő"
-    say(f"🧪 **Teszt indul{who}** – csatornánként {what}. Ping nem lesz, "
-        f"de jelzem, hol pingelne élesben mindenkit.")
+    if not single:
+        say(f"🧪 **Teszt indul{who}** – csatornánként {what}. Ping nem lesz, "
+            f"de jelzem, hol pingelne élesben mindenkit.")
 
     for entry in entries[:25]:
         label = safe_text(entry.get("name") or entry.get("handle") or entry.get("id"), 100)
@@ -803,7 +806,8 @@ def run_test(count=None, filt=None, requester=None, dry_run=False):
         if missing:
             say(f"🧪 **{safe_text(name, 100)}**: az utolsó {len(items)} tartalomban nem volt: "
                 f"{', '.join(missing)}")
-    say("🧪 **Teszt vége.**")
+    if not single:
+        say("🧪 **Teszt vége.**")
     # a csatornanév-feloldást elmentjük, hogy legközelebb ne kelljen újra
     if not dry_run:
         full = load_state()
