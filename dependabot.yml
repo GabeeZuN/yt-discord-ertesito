@@ -1,0 +1,7 @@
+# A rögzített (SHA-s) GitHub Action biztonsági frissítéseit havonta pull requestben ajánlja fel.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"

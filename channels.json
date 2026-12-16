@@ -1,0 +1,19 @@
+{
+  "bot_name": "YouTube értesítő",
+  "bot_avatar_url": "",
+
+  "command_channel_id": "",
+  "test_command": "!teszt",
+  "command_users": [],
+  "test_cooldown_seconds": 120,
+
+  "channels": [
+    { "name": "Példa csatorna (írd át a sajátodra)", "handle": "@MrBeast", "enabled": false }
+  ],
+
+  "messages": {
+    "video": "@everyone **{channel}** új videót töltött fel! 🎬\n**{title}**\n{url}",
+    "short": "**{channel}** új shortsot posztolt! 📱\n**{title}**\n{url}",
+    "live":  "@everyone 🔴 **{channel}** élőzik!\n**{title}**\n{url}"
+  }
+}

@@ -1,0 +1,69 @@
+name: YouTube ellenőrzés
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"   # 5 percenként (a GitHub néha késik pár percet)
+  workflow_dispatch:         # kézi indítás az Actions fülön (csak írási joggal rendelkezők tudják)
+    inputs:
+      teszt:
+        description: "Teszt: beküldi a legutóbbi videókat (ping nélkül)"
+        type: boolean
+        default: false
+      teszt_arg:
+        description: "Teszt beállítás (üres = videó+shorts+élő csatornánként; pl. '5' vagy 'gabi')"
+        type: string
+        default: ""
+
+# Alapból semmilyen jog. Csak a job kap annyit, amennyi kell.
+permissions: {}
+
+concurrency:
+  group: youtube-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write        # kizárólag a state.json visszamentéséhez
+    steps:
+      # Commit-SHA-ra rögzítve (v7.0.1): egy feltört vagy átírt tag nem tud idegen kódot becsempészni.
+      # A GitHub tokent NEM hagyjuk a gépen, amíg a bot fut – csak a mentés lépés kapja meg.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Nincs pip install és nincs külső csomag: csak a runner saját Pythonja és a standard könyvtár.
+      - name: Teszt (kézi)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.teszt }}
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          TESZT_ARG: ${{ inputs.teszt_arg }}   # környezeti változóként, nem a parancsba illesztve (injection ellen)
+        run: python3 -I bot.py --teszt "$TESZT_ARG"
+
+      - name: Ellenőrzés (+ Discord !teszt parancsok)
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.teszt) }}
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+        run: python3 -I bot.py
+
+      - name: Állapot mentése
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ -z "$(git status --porcelain -- state.json)" ]; then exit 0; fi
+          # csak érvényes JSON-t mentünk, és kizárólag a state.json-t
+          python3 -I -c "import json,sys; json.load(open('state.json',encoding='utf-8'))"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- state.json
+          git commit -m "state frissítés [skip ci]"
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git pull --rebase --autostash "$remote" "$GITHUB_REF_NAME" || true
+          git push "$remote" "HEAD:${GITHUB_REF_NAME}"

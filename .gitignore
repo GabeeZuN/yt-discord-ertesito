@@ -1,0 +1,7 @@
+config.local.json
+.env
+*.env
+*.key
+*.pem
+*.tmp
+__pycache__/
