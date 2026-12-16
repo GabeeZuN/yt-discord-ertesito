@@ -8,7 +8,10 @@
   "test_cooldown_seconds": 120,
 
   "channels": [
-    { "name": "Példa csatorna (írd át a sajátodra)", "handle": "@MrBeast", "enabled": false }
+    { "name": "Gabee ZuN",   "handle": "@GabeeZuN",     "id": "UC_KaW7yvOgbRID__JSEOcjA" },
+    { "name": "Gabi Live",   "handle": "@GABILIVEREAL", "id": "UCkpwEJktdNXaZ5D0NygSilw" },
+    { "name": "gabizoni",    "handle": "@gabizoni",     "id": "UCtYPPRfEdubhjUULJNyo9Bw" },
+    { "name": "Spirit Gang", "handle": "@spiritsmphu",  "id": "UChS09UGt-Eo82upfzmg7Bjw" }
   ],
 
   "messages": {
