@@ -975,6 +975,24 @@ def parse_test_args(rest):
     return count, name
 
 
+def send_custom_message(text, dry_run=False):
+    """Saját szöveg a webhookra. Senkit nem pingel (az @everyone sima szövegként látszik),
+    a vezérlőkaraktereket kiszűri, a hosszát korlátozza. A markdown (félkövér, emoji) megmarad."""
+    cfg, webhook, _, _ = load_config()
+    if not webhook and not dry_run:
+        log("HIBA: nincs érvényes DISCORD_WEBHOOK_URL beállítva.")
+        return 2
+    text = str(text or "").replace("\\n", "\n")
+    text = re.sub(r"[\x00-\x09\x0b-\x1f\x7f\u202a-\u202e\u2066-\u2069]", "", text).strip()
+    if not text:
+        log("HIBA: üres üzenet, nem küldök semmit.")
+        return 1
+    ok = send_discord(webhook, text[:MAX_MESSAGE_LEN], False, username=cfg.get("bot_name"),
+                      avatar_url=cfg.get("bot_avatar_url"), dry_run=dry_run)
+    log("üzenet elküldve" if ok else "az üzenetet nem sikerült elküldeni")
+    return 0 if ok else 1
+
+
 def main():
     ap = argparse.ArgumentParser(description="YouTube -> Discord értesítő")
     ap.add_argument("--loop", type=int, metavar="MP", help="folyamatos futás, ennyi másodpercenként")
@@ -984,7 +1002,12 @@ def main():
                     help="a legutóbbi videók beküldése tesztként, pl. --teszt | --teszt 5 | --teszt gabi")
     ap.add_argument("--parancsok", action="store_true",
                     help="csak a Discordon beírt !teszt parancsokat nézi meg")
+    ap.add_argument("--uzenet", metavar="SZÖVEG",
+                    help="saját szöveg beküldése Gabi Robi néven (ping nélkül); sortörés: \\n")
     args = ap.parse_args()
+
+    if args.uzenet is not None:
+        return send_custom_message(args.uzenet, dry_run=args.dry_run)
 
     if args.teszt is not None:
         count, filt = parse_test_args(" ".join(args.teszt))
