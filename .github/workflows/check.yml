@@ -13,6 +13,10 @@ on:
         description: "Teszt beállítás (üres = videó+shorts+élő csatornánként; pl. '5' vagy 'gabi')"
         type: string
         default: ""
+      uzenet:
+        description: "Saját üzenet Gabi Robi néven (ping nélkül). Ha kitöltöd, csak ezt küldi be. Új sor: \\n"
+        type: string
+        default: ""
 
 # Alapból semmilyen jog. Csak a job kap annyit, amennyi kell.
 permissions: {}
@@ -35,8 +39,15 @@ jobs:
           persist-credentials: false
 
       # Nincs pip install és nincs külső csomag: csak a runner saját Pythonja és a standard könyvtár.
+      - name: Saját üzenet (kézi)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.uzenet != '' }}
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          UZENET: ${{ inputs.uzenet }}   # környezeti változóként (injection ellen)
+        run: python3 -I bot.py --uzenet="$UZENET"
+
       - name: Teszt (kézi)
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.teszt }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.uzenet == '' && inputs.teszt }}
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
@@ -44,7 +55,7 @@ jobs:
         run: python3 -I bot.py --teszt="$TESZT_ARG"   # "=" miatt az érték nem lehet kapcsoló (pl. --help)
 
       - name: Ellenőrzés (+ Discord !teszt parancsok)
-        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.teszt) }}
+        if: ${{ !(github.event_name == 'workflow_dispatch' && (inputs.teszt || inputs.uzenet != '')) }}
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
